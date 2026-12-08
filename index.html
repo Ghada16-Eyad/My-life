@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animal Life Cycles Game</title>
+<meta name="claude:search" content="A tap-to-play science game for kids about animal life cycles. Includes butterfly and frog life cycle ordering, a metamorphosis sorting game, an egg or live baby quiz, and a 35-question big quiz. Bright green, large buttons, stars for score.">
+
+<style>
+:root{--bg:#e8f6ef;--card:#fff;--ink:#1d3b34;--accent:#2a9d8f;--sun:#f4a52b;--ok:#2e9e4f;--bad:#d9534f;--line:#b9dccd}
+@media (prefers-color-scheme:dark){:root{--bg:#12302a;--card:#1d4a40;--ink:#f0fbf6;--line:#2f6b5d}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.7rem;text-align:center;margin:8px 0}
+h2{font-size:1.3rem;text-align:center;margin:8px 0}
+p{text-align:center;font-size:1.1rem;margin:6px 0}
+.menu{display:grid;gap:14px;margin-top:20px}
+button{font:inherit;cursor:pointer;border:3px solid var(--ink);border-radius:16px;background:var(--card);color:var(--ink);padding:14px;font-size:1.15rem;font-weight:700}
+button:focus-visible{outline:4px solid var(--sun)}
+.big{background:var(--sun);color:#1d3b34}
+.pick{background:var(--accent);color:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:1.1rem}
+.top button{padding:6px 12px;font-size:1rem}
+.slots{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+.slot{min-height:84px;border:3px dashed var(--line);border-radius:16px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-weight:700}
+.slot.full{border:3px solid var(--ok);background:var(--card)}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.cards button{font-size:1.05rem}
+.e{font-size:2.4rem;display:block}
+.shake{animation:sh .35s;border-color:var(--bad)}
+@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
+.animal{font-size:6rem;text-align:center;margin:10px 0 0}
+.name{font-size:1.6rem;font-weight:700;text-align:center}
+.two{display:grid;gap:10px;margin-top:14px}
+.msg{min-height:3.2em;font-weight:700}
+.good{color:var(--ok)}.oops{color:var(--bad)}
+.stars{font-size:2.4rem;text-align:center}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app');
+let stars=0;
+const cycles=[
+ {name:'Butterfly',steps:[['🥚','Egg'],['🐛','Larva (caterpillar)'],['🟤','Pupa'],['🦋','Adult butterfly']]},
+ {name:'Frog',steps:[['🥚','Egg (in water)'],['🐟','Tadpole (has gills)'],['🦵','Tadpole grows legs and lungs'],['🐸','Adult frog']]}
+];
+const animals=[
+ ['🦋','Butterfly',1,'Eggs become larvae, then pupae, then adults. That is metamorphosis!'],
+ ['🐸','Frog',1,'A tadpole changes into a frog. That is metamorphosis!'],
+ ['🐞','Ladybug',1,'Insects go through metamorphosis.'],
+ ['🐦','Robin (bird)',0,'Baby birds look like small versions of their parents.'],
+ ['🐠','Fish',0,'Baby fish look like small fish. No metamorphosis.'],
+ ['🐢','Turtle (reptile)',0,'Reptiles hatch looking like small versions of their parents.'],
+ ['🦘','Kangaroo',0,'Mammals look like their parents. Kangaroos carry babies in a pouch.'],
+ ['🦫','Beaver',0,'Mammals look like their parents. Beavers build homes to keep young safe.'],
+ ['🐝','Bee',1,'Insects change shape: egg, larva, pupa, adult.'],
+ ['🐸','Tadpole to frog',1,'Amphibians like frogs go through metamorphosis.']
+];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function menu(){
+ stars=0;
+ app.innerHTML=`<h1>🦋 Animal Life Cycles 🐸</h1><p>Pick a game!</p>
+ <div class="menu">
+  <button class="big" onclick="order(0)">🦋 Butterfly life cycle<br><small>Put the steps in order</small></button>
+  <button class="big" onclick="order(1)">🐸 Frog life cycle<br><small>Put the steps in order</small></button>
+  <button class="big" onclick="sortGame()">🔎 Metamorphosis or not?<br><small>Sort the animals</small></button>
+  <button class="big" onclick="eggs()">🥚 Egg or live baby?<br><small>Quick quiz</small></button>
+  <button class="big" onclick="bigQuiz()">🏆 Big Quiz<br><small>35 questions</small></button>
+ </div>`;
+}
+function head(t){return `<div class="top"><button onclick="menu()">⬅ Menu</button><span>⭐ ${stars}</span></div><h2>${t}</h2>`}
+
+function order(ci){
+ const c=cycles[ci];let next=0;
+ const cards=shuffle(c.steps.map((s,i)=>({s,i})));
+ const draw=(msg,shake)=>{
+  app.innerHTML=head(c.name+' life cycle')+`<p>Tap the steps in order. Start with the egg!</p>
+  <div class="slots">${c.steps.map((s,i)=>`<div class="slot ${i<next?'full':''}">${i<next?`<span><span class="e">${s[0]}</span>${i+1}. ${s[1]}</span>`:(i+1)}</div>`).join('')}</div>
+  <p class="msg ${msg&&msg.ok?'good':'oops'}">${msg?msg.t:''}</p>
+  <div class="cards">${cards.map(k=>k.i<next?'':`<button id="c${k.i}" onclick="pick(${k.i})"><span class="e">${k.s[0]}</span>${k.s[1]}</button>`).join('')}</div>`;
+  if(shake){const b=document.getElementById('c'+shake);if(b)b.classList.add('shake')}
+ };
+ window.pick=i=>{
+  if(i===next){next++;stars++;
+   if(next===c.steps.length){
+    app.innerHTML=head('Great job!')+`<div class="stars">⭐⭐⭐</div><p>You put the ${c.name.toLowerCase()} life cycle in order!</p>
+    <p>${c.steps.map(s=>s[0]).join(' ➡ ')} 🔁</p>
+    <div class="menu"><button class="big" onclick="order(${ci})">Play again</button><button onclick="menu()">Back to menu</button></div>`;
+    return}
+   draw({ok:1,t:'Yes! Now what comes next?'})
+  }else draw({ok:0,t:'Not yet. Try another one!'},i);
+ };
+ draw();
+}
+
+function sortGame(){
+ const q=shuffle(animals);let n=0,right=0;
+ const show=fb=>{
+  if(n>=q.length){
+   app.innerHTML=head('All done!')+`<div class="stars">${right>=8?'⭐⭐⭐':right>=5?'⭐⭐':'⭐'}</div><p>You got ${right} out of ${q.length}!</p>
+   <p>Metamorphosis: insects and amphibians. Birds, fish, reptiles and mammals look like small versions of their parents.</p>
+   <div class="menu"><button class="big" onclick="sortGame()">Play again</button><button onclick="menu()">Back to menu</button></div>`;return}
+  const a=q[n];
+  app.innerHTML=head('Does it change shape?')+`<div class="animal">${a[0]}</div><div class="name">${a[1]}</div>
+  <div class="two"><button class="pick" onclick="ans(1)">✨ Metamorphosis<br><small>It changes shape</small></button>
+  <button class="pick" onclick="ans(0)">👶 No metamorphosis<br><small>Baby looks like parent</small></button></div>
+  <p class="msg ${fb&&fb.ok?'good':'oops'}">${fb?fb.t:''}</p>`;
+ };
+ window.ans=v=>{
+  const a=q[n],ok=v===a[2];
+  if(ok){right++;stars++}
+  n++;
+  show({ok,t:(ok?'Correct! ':'Oops! ')+a[3]});
+ };
+ show();
+}
+
+function eggs(){
+ const items=[
+  ['🐦','Bird','egg','Most birds lay eggs in nests.'],['🐟','Fish','egg','Fish lay eggs in water.'],
+  ['🐍','Snake (reptile)','egg','Most reptiles lay eggs on land.'],['🦘','Kangaroo','live','Most mammals give birth to live young.'],
+  ['🦫','Beaver','live','Mammals give birth to live young.'],['🐸','Frog','egg','Frogs lay eggs in water.'],
+  ['🦋','Butterfly','egg','Insects start life as eggs.'],['🐶','Dog','live','Dogs are mammals. Puppies are born alive.']
+ ];
+ const q=shuffle(items);let n=0,right=0;
+ const show=fb=>{
+  if(n>=q.length){
+   app.innerHTML=head('All done!')+`<div class="stars">${right>=7?'⭐⭐⭐':right>=4?'⭐⭐':'⭐'}</div><p>You got ${right} out of ${q.length}!</p>
+   <div class="menu"><button class="big" onclick="eggs()">Play again</button><button onclick="menu()">Back to menu</button></div>`;return}
+  const a=q[n];
+  app.innerHTML=head('How does it begin life?')+`<div class="animal">${a[0]}</div><div class="name">${a[1]}</div>
+  <div class="two"><button class="pick" onclick="eg('egg')">🥚 Starts as an egg</button>
+  <button class="pick" onclick="eg('live')">🤱 Born as a live baby</button></div>
+  <p class="msg ${fb&&fb.ok?'good':'oops'}">${fb?fb.t:''}</p>`;
+ };
+ window.eg=v=>{const a=q[n],ok=v===a[2];if(ok){right++;stars++}n++;show({ok,t:(ok?'Correct! ':'Oops! ')+a[3]})};
+ show();
+}
+const Q=[
+ ['The life cycle of every animal includes birth, growth, reproduction, and what?','death',['sleep','flying']],
+ ['What is it called when some animals change shape as they grow?','metamorphosis',['migration','hibernation']],
+ ['Which animals go through metamorphosis?','insects and amphibians',['birds and fish','mammals and reptiles']],
+ ['How do insects start life?','as an egg',['as a larva','as an adult']],
+ ['What does an insect egg contain?','food for the young animal',['water to swim in','a tiny adult']],
+ ['When an insect hatches from its egg, it becomes a...','larva',['pupa','adult']],
+ ['What comes after the larva stage?','pupa',['egg','adult']],
+ ['In which stage do the most changes take place?','pupa',['egg','adult']],
+ ['What does the insect do during the pupa stage?','It does not move much',['It runs fast','It flies around']],
+ ['What is the last stage of an insect life cycle?','adult',['larva','egg']],
+ ['Which is the correct order for a caterpillar?','egg, larva, pupa, adult',['egg, pupa, larva, adult','larva, egg, adult, pupa']],
+ ['A frog is what kind of animal?','amphibian',['insect','reptile']],
+ ['Amphibians live...','part in water and part on land',['only in water','only on land']],
+ ['Where do frogs lay their eggs?','in water',['on land','in a nest']],
+ ['What is a young frog called?','tadpole',['larva','chick']],
+ ['How do tadpoles breathe?','with gills',['with lungs','through a nose']],
+ ['What does a tadpole start to grow when it becomes an adult?','legs and lungs',['wings and a shell','feathers']],
+ ['How does an adult frog breathe?','with lungs',['with gills only','it does not breathe']],
+ ['A butterfly becomes a pupa before it becomes...','an adult',['an egg','a tadpole']],
+ ['A frog becomes a tadpole before it becomes...','an adult',['an egg','a pupa']],
+ ['What is the SAME in butterfly and frog life cycles?','Both go through metamorphosis',['Both lay eggs on land','Both become a pupa']],
+ ['What is DIFFERENT about butterfly and frog life cycles?','Butterflies become a pupa, frogs become tadpoles',['Frogs do not start as eggs','Butterflies do not grow']],
+ ['Most reptiles, fish and birds begin life as...','eggs',['live babies','adults']],
+ ['When birds, fish and reptiles hatch, they look like...','small versions of their parents',['caterpillars','tadpoles']],
+ ['Do birds, fish and reptiles go through metamorphosis?','No',['Yes','Only fish do']],
+ ['Where do birds lay their eggs?','in nests on land',['in water','in a pouch']],
+ ['Where do fish lay their eggs?','in water',['on land','in a tree']],
+ ['Where do most reptiles lay their eggs?','on land',['in water','in a pouch']],
+ ['Which animals usually look after their young?','most birds',['most fish','most reptiles']],
+ ['A robin starts its life as...','an egg',['a larva','a tadpole']],
+ ['How do most mammals begin life?','born as live young',['as eggs in water','as a pupa']],
+ ['What does "birth" mean?','the beginning of a plant or animal',['the end of a life','a kind of egg']],
+ ['Why do young mammals need their parents?','They are weak and slow and cannot find food',['They can fly','They are already adults']],
+ ['How long can a kangaroo carry its young in its pouch?','up to eleven months',['one day','ten years']],
+ ['What do parent beavers build to keep their young safe?','strong homes',['pouches','nests in trees']]
+];
+function bigQuiz(){
+ const q=shuffle(Q);let n=0,right=0;
+ const show=fb=>{
+  if(n>=q.length){
+   app.innerHTML=head('Quiz finished!')+`<div class="stars">${right>=30?'⭐⭐⭐':right>=20?'⭐⭐':'⭐'}</div><p>You got ${right} out of ${q.length}!</p>
+   <div class="menu"><button class="big" onclick="bigQuiz()">Play again</button><button onclick="menu()">Back to menu</button></div>`;return}
+  const a=q[n],opts=shuffle([a[1],...a[2]]);
+  app.innerHTML=head('Question '+(n+1)+' of '+q.length)+`<p class="name" style="font-size:1.3rem">${a[0]}</p>
+  <div class="two">${opts.map(o=>`<button class="pick" data-o="${o.replace(/"/g,'&quot;')}">${o}</button>`).join('')}</div>
+  <p class="msg ${fb&&fb.ok?'good':'oops'}">${fb?fb.t:''}</p>`;
+  app.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{
+   const ok=b.dataset.o===a[1];if(ok){right++;stars++}n++;
+   show({ok,t:ok?'Correct! 🎉':'Oops! The answer was: '+a[1]});
+  });
+ };
+ show();
+}
+menu();
+</script>
+</body>
+</html>
